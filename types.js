@@ -38,7 +38,7 @@
 
 /**
  * @typedef {Object} ClaudeOptions
- * @property {string} [model] - Claude model to use (default: 'claude-3-haiku-20240307')
+ * @property {string} [model] - Claude model to use (default: 'claude-haiku-5-5')
  * @property {number} [temperature] - Response creativity (0-1, default: 0.7)
  * @property {number} [maxTokens] - Maximum tokens to generate (default: 1000)
  * @property {string} [systemPrompt] - System-level instructions

@@ -241,7 +241,7 @@ class ProviderFactory {
         if (process.env.ANTHROPIC_API_KEY) {
             this.setProviderConfig('claude', {
                 apiKey: process.env.ANTHROPIC_API_KEY,
-                model: process.env.CLAUDE_MODEL || 'claude-sonnet-4-20250514'
+                model: process.env.CLAUDE_MODEL || 'claude-haiku-5-5'
             });
         }
 

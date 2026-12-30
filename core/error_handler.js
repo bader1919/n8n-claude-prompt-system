@@ -244,6 +244,7 @@ class ErrorHandler {
         if (error.name === 'ValidationError') {
             sanitizedResponse.message = 'Invalid input provided';
             sanitizedResponse.type = 'validation_error';
+            if (error.details?.length) sanitizedResponse.details = error.details;
         } else if (error.name === 'AuthenticationError') {
             sanitizedResponse.message = 'Authentication failed';
             sanitizedResponse.type = 'auth_error';
@@ -323,45 +324,11 @@ class ErrorHandler {
                     throw validationError;
                 }
 
-                // Sanitize request body
-                if (req.body) {
-                    const originalBody = JSON.stringify(req.body);
-                    req.body = this.sanitizeRequestBody(req.body);
-                    const sanitizedBody = JSON.stringify(req.body);
-
-                    if (originalBody !== sanitizedBody) {
-                        logger.security('Request body sanitized', {
-                            eventType: 'input_sanitization',
-                            method: req.method,
-                            url: req.url,
-                            correlationId: req.correlationId
-                        });
-                    }
-                }
-
                 next();
             } catch (error) {
                 next(error);
             }
         };
-    }
-
-    /**
-     * Recursively sanitize request body
-     */
-    sanitizeRequestBody(body) {
-        if (typeof body === 'string') {
-            return this.sanitizeInput(body);
-        } else if (Array.isArray(body)) {
-            return body.map(item => this.sanitizeRequestBody(item));
-        } else if (body && typeof body === 'object') {
-            const sanitized = {};
-            for (const [key, value] of Object.entries(body)) {
-                sanitized[key] = this.sanitizeRequestBody(value);
-            }
-            return sanitized;
-        }
-        return body;
     }
 
     /**

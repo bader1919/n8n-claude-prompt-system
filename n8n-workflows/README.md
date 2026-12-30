@@ -1,38 +1,29 @@
 # n8n Workflow Files
 
-## Master Template Processor
+| File | Flow |
+|---|---|
+| `master-template-processor.json` | Manual → `POST /api/generate` → format |
+| `part1-template-fetcher.json` | Manual → `GET /api/templates/:category/:name` |
+| `part2-claude-processor.json` | Webhook → `POST /api/generate` → format |
 
-This is the core workflow that handles template fetching, variable processing, and Claude API integration.
+## Setup
 
-### Required Input Format:
+| Step | Action |
+|---|---|
+| 1 | Start the API server with `ANTHROPIC_API_KEY` and `API_KEYS` set |
+| 2 | Import the JSON |
+| 3 | Header Auth credential **Prompt System API Key**: name `x-api-key`, value = one of `API_KEYS` |
+| 4 | part2 only: Header Auth credential **Webhook Secret** (your own header + secret) |
+| 5 | Change `http://n8n-claude-prompt-system:3000` if the server runs elsewhere |
+
+## Input
+
 ```json
 {
+  "template_category": "business_operations",
   "template_name": "customer_support_template",
-  "template_category": "business_operations", 
-  "variables": {
-    "company_name": "Your Company",
-    "customer_issue": "Login problems",
-    "priority_level": "High",
-    "account_type": "Premium",
-    "tone": "empathetic",
-    "response_time": "2 hours",
-    "issue_category": "Technical"
-  }
+  "variables": { "company_name": "Your Company" }
 }
 ```
 
-### Workflow Components:
-1. **Manual Trigger** - Receives template and variable data
-2. **Fetch Template** - Downloads template from GitHub
-3. **Process Variables** - Validates and injects variables
-4. **Claude API Call** - Sends processed prompt to Claude
-5. **Response Handler** - Processes and logs the response
-
-### Setup Instructions:
-1. Import the workflow JSON into your n8n instance
-2. Set up environment variable: `ANTHROPIC_API_KEY`
-3. Configure GitHub access if using private templates
-4. Test with sample data
-
-### Environment Variables Needed:
-- `ANTHROPIC_API_KEY`: Your Anthropic API key for Claude access
+Every variable in the template is required; a `400` response lists the missing ones.

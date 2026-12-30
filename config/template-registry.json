@@ -1,93 +1,7 @@
 {
-  "last_updated": "2025-07-18T18:20:25.851Z",
+  "last_updated": "2026-12-30T18:52:30.418Z",
   "version": "1.0.0",
   "templates": {
-    "business/customer_support": {
-      "name": "customer_support",
-      "category": "business",
-      "version": "1.0.0",
-      "hash": "a7f5d2c8b6e9f1a4e3d7c9b8a6f5e4d3c2b1a9e8f7d6c5b4a3e2d1c9b8a7f6e5d4",
-      "variables": [
-        "customer_name",
-        "issue_description",
-        "product_name",
-        "urgency_level",
-        "company_name"
-      ],
-      "qualityScore": 85,
-      "stats": {
-        "fileSize": 1250,
-        "characterCount": 1200,
-        "wordCount": 180,
-        "variableCount": 5
-      },
-      "timestamps": {
-        "created": "2024-12-18T00:00:00.000Z",
-        "lastModified": "2024-12-18T00:00:00.000Z",
-        "lastUsed": null
-      },
-      "usage": {
-        "totalExecutions": 0,
-        "successfulExecutions": 0,
-        "failedExecutions": 0,
-        "averageResponseTime": 0,
-        "totalTokensUsed": 0,
-        "totalCost": 0
-      },
-      "status": "active",
-      "description": "Professional customer support response template for handling customer inquiries and issues",
-      "tags": [
-        "customer-service",
-        "support",
-        "business",
-        "communication"
-      ],
-      "author": "System",
-      "language": "en"
-    },
-    "content/blog_post": {
-      "name": "blog_post",
-      "category": "content",
-      "version": "1.0.0",
-      "hash": "b8f6e3d9c7a2f5e8d1c6b9a4e7d2c5b8f1e4d7c2a9f6e3d8c1b4e7a2f5d9c6b3e8",
-      "variables": [
-        "topic",
-        "target_audience",
-        "tone",
-        "key_points",
-        "call_to_action"
-      ],
-      "qualityScore": 90,
-      "stats": {
-        "fileSize": 1800,
-        "characterCount": 1750,
-        "wordCount": 250,
-        "variableCount": 5
-      },
-      "timestamps": {
-        "created": "2024-12-18T00:00:00.000Z",
-        "lastModified": "2024-12-18T00:00:00.000Z",
-        "lastUsed": null
-      },
-      "usage": {
-        "totalExecutions": 0,
-        "successfulExecutions": 0,
-        "failedExecutions": 0,
-        "averageResponseTime": 0,
-        "totalTokensUsed": 0,
-        "totalCost": 0
-      },
-      "status": "active",
-      "description": "Comprehensive blog post template for creating engaging content across various topics",
-      "tags": [
-        "content",
-        "blog",
-        "writing",
-        "marketing"
-      ],
-      "author": "System",
-      "language": "en"
-    },
     "business_operations/customer_support_template": {
       "name": "customer_support_template",
       "category": "business_operations",
@@ -117,40 +31,12 @@
       "timestamps": {
         "created": "2025-07-18T16:31:21.946Z",
         "lastModified": "2025-07-18T16:23:22.272Z",
-        "lastUsed": null
+        "lastUsed": "2026-12-30T18:52:30.418Z"
       },
       "usage": {
-        "totalExecutions": 0,
+        "totalExecutions": 1,
         "successfulExecutions": 0,
-        "failedExecutions": 0,
-        "averageResponseTime": 0,
-        "totalTokensUsed": 0,
-        "totalCost": 0
-      },
-      "status": "active"
-    },
-    "business_operations/data_analysis_template": {
-      "name": "data_analysis_template",
-      "category": "business_operations",
-      "version": "1.0.0",
-      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "variables": [],
-      "qualityScore": 0,
-      "stats": {
-        "fileSize": 0,
-        "characterCount": 0,
-        "wordCount": 1,
-        "variableCount": 0
-      },
-      "timestamps": {
-        "created": "2025-07-18T16:31:21.946Z",
-        "lastModified": "2025-07-18T16:23:22.272Z",
-        "lastUsed": null
-      },
-      "usage": {
-        "totalExecutions": 0,
-        "successfulExecutions": 0,
-        "failedExecutions": 0,
+        "failedExecutions": 1,
         "averageResponseTime": 0,
         "totalTokensUsed": 0,
         "totalCost": 0
