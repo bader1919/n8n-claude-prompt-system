@@ -2,6 +2,15 @@ const axios = require('axios');
 const BaseProvider = require('./base_provider');
 const { ErrorHandler, ValidationError } = require('../core/error_handler');
 
+const DEFAULT_MODEL = 'claude-haiku-5-5';
+
+// USD per million tokens
+const MODEL_PRICING = {
+    'claude-haiku-5-5': { input: 0.10, output: 0.50, long: { above: 100000, input: 0.50, output: 2.50 } },
+    'claude-sonnet-5-6': { input: 2.00, output: 10.00 },
+    'claude-opus-5-6': { input: 4.00, output: 20.00 }
+};
+
 class ClaudeProvider extends BaseProvider {
     constructor(apiKey, options = {}) {
         super();
@@ -51,33 +60,26 @@ class ClaudeProvider extends BaseProvider {
             // Check rate limit
             this.rateLimiter.checkLimit();
 
-            // Validate and sanitize input
-            const sanitizedPrompt = this.errorHandler.sanitizeInput(prompt);
-            if (!sanitizedPrompt || sanitizedPrompt.trim().length === 0) {
+            // Validate input (never rewrite the prompt)
+            if (typeof prompt !== 'string' || prompt.trim().length === 0) {
                 throw new ValidationError('Prompt cannot be empty');
             }
 
-            if (sanitizedPrompt.length > 200000) {
+            if (prompt.length > 200000) {
                 throw new ValidationError('Prompt exceeds maximum length of 200,000 characters');
             }
 
             // Prepare request data for Messages API
+            // No temperature: claude-haiku-5-5 rejects non-default values
             const requestData = {
-                model: options.model || 'claude-3-haiku-20240307',
-                max_tokens: Math.min(options.maxTokens || 1000, 4096),
-                temperature: Math.max(0, Math.min(1, options.temperature || 0.7)),
-                messages: [
-                    {
-                        role: 'user',
-                        content: sanitizedPrompt
-                    }
-                ]
+                model: options.model || DEFAULT_MODEL,
+                max_tokens: Math.min(options.maxTokens || 4096, 16000),
+                messages: [{ role: 'user', content: prompt }]
             };
 
             // Add system prompt if provided
             if (options.systemPrompt) {
-                const sanitizedSystem = this.errorHandler.sanitizeInput(options.systemPrompt);
-                requestData.system = sanitizedSystem;
+                requestData.system = options.systemPrompt;
             }
 
             // Add stop sequences if provided
@@ -109,6 +111,10 @@ class ClaudeProvider extends BaseProvider {
 
             if (!response.data || !response.data.content || !Array.isArray(response.data.content)) {
                 throw new Error('Invalid response format from Claude API');
+            }
+
+            if (response.data.stop_reason === 'refusal') {
+                throw new Error('Claude declined this request');
             }
 
             // Extract text content from response
@@ -199,32 +205,18 @@ class ClaudeProvider extends BaseProvider {
    * Calculate cost based on model and token usage
    */
     calculateCost(inputTokens, outputTokens, model) {
-    // Pricing as of 2024 (per million tokens)
-        const pricing = {
-            'claude-3-opus-20240229': { input: 15.00, output: 75.00 },
-            'claude-3-sonnet-20240229': { input: 3.00, output: 15.00 },
-            'claude-3-haiku-20240307': { input: 0.25, output: 1.25 },
-            'claude-3-5-sonnet-20241022': { input: 3.00, output: 15.00 }
-        };
+        const pricing = MODEL_PRICING[model] || MODEL_PRICING[DEFAULT_MODEL];
+        // Haiku 5.5 has a higher rate for prompts above 100K tokens
+        const rate = pricing.long && inputTokens > pricing.long.above ? pricing.long : pricing;
 
-        const modelPricing = pricing[model] || pricing['claude-3-haiku-20240307'];
-
-        const inputCost = (inputTokens / 1000000) * modelPricing.input;
-        const outputCost = (outputTokens / 1000000) * modelPricing.output;
-
-        return inputCost + outputCost;
+        return (inputTokens / 1000000) * rate.input + (outputTokens / 1000000) * rate.output;
     }
 
     /**
    * Get available models
    */
     getAvailableModels() {
-        return [
-            'claude-3-opus-20240229',
-            'claude-3-sonnet-20240229',
-            'claude-3-haiku-20240307',
-            'claude-3-5-sonnet-20241022'
-        ];
+        return Object.keys(MODEL_PRICING);
     }
 
     /**
@@ -245,8 +237,7 @@ class ClaudeProvider extends BaseProvider {
     async testConnection() {
         try {
             const response = await this.generateCompletion('Hello', {
-                maxTokens: 5,
-                model: 'claude-3-haiku-20240307'
+                maxTokens: 1024
             });
             return {
                 success: true,

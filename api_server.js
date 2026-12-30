@@ -29,9 +29,14 @@ const { logger } = require('./core/logger');
 const MonitoringService = require('./core/monitoring');
 
 class ApiServer {
-    constructor() {
+    constructor(options = {}) {
+        this.apiKeys = (process.env.API_KEYS || '').split(',').map(k => k.trim()).filter(Boolean);
+        if (config.security.enableAuthentication && this.apiKeys.length === 0) {
+            throw new Error('API_KEYS is not set. Set it to one or more comma-separated secret keys.');
+        }
         this.app = express();
-        this.port = config.application.port || 3000;
+        this.port = Number(process.env.PORT) || config.application.port || 3000;
+        this.host = process.env.HOST || config.application.host;
         this.monitoring = new MonitoringService({
             enableAlerting: config.monitoring.enableAlerting !== false
         });
@@ -40,7 +45,7 @@ class ApiServer {
             sanitizeErrors: true,
             monitoring: this.monitoring
         });
-        this.templateManager = new TemplateManager();
+        this.templateManager = new TemplateManager(options.templates);
         this.providers = new Map();
         this.healthMonitor = new HealthMonitor();
 
@@ -76,13 +81,11 @@ class ApiServer {
 
         // Register provider health checks
         for (const [name, provider] of this.providers.entries()) {
-            this.healthMonitor.registerService(`provider_${name}`, async () => {
-                if (provider.testConnection) {
-                    const result = await provider.testConnection();
-                    return { healthy: result.success, ...result };
-                }
-                return { healthy: true };
-            }, { critical: name === config.providers.defaultProvider });
+            // Configuration check only: a live call here would be billed every interval.
+            // POST /api/providers/:provider/test makes a real call on demand.
+            this.healthMonitor.registerService(`provider_${name}`, async () => ({
+                healthy: Boolean(provider.apiKey)
+            }), { critical: name === config.providers.defaultProvider });
         }
 
         // Start monitoring
@@ -255,6 +258,11 @@ class ApiServer {
         if (config.security.enableAuthentication) {
             this.app.use('/api/', this.authenticationMiddleware.bind(this));
         }
+
+        // Hold requests until templates are loaded
+        this.app.use('/api/', (req, res, next) => {
+            this.templateManager.ready.then(() => next(), next);
+        });
     }
 
     /**
@@ -288,9 +296,7 @@ class ApiServer {
         }
 
         // Basic API key validation (in production, use proper key management)
-        const validApiKeys = process.env.API_KEYS?.split(',') || ['test-api-key'];
-
-        if (!validApiKeys.includes(apiKey)) {
+        if (!this.apiKeys.includes(apiKey)) {
             logger.auth('Authentication failed: Invalid API key', {
                 eventType: 'auth_failure',
                 reason: 'invalid_api_key',
@@ -460,7 +466,7 @@ class ApiServer {
             // Validate request
             const errors = validationResult(req);
             if (!errors.isEmpty()) {
-                throw new ValidationError('Validation failed', errors.array());
+                throw new ValidationError('Validation failed', errors.array().map(e => e.msg));
             }
 
             const { template, variables = {}, provider = 'claude', options = {} } = req.body;
@@ -475,21 +481,25 @@ class ApiServer {
             // Get provider
             const providerInstance = this.providers.get(provider);
             if (!providerInstance) {
-                throw new ValidationError(`Provider '${provider}' not available`);
+                throw new ValidationError('Validation failed', [`Provider '${provider}' not available`]);
             }
 
             // Get template content
             const templateData = await this.templateManager.getTemplate(template);
             if (!templateData) {
-                throw new ValidationError(`Template '${template}' not found`);
+                throw new ValidationError('Validation failed', [`Template '${template}' not found`]);
             }
 
-            // Replace variables in template
-            let prompt = templateData.content;
-            for (const [key, value] of Object.entries(variables)) {
-                const placeholder = `{{${key}}}`;
-                prompt = prompt.replace(new RegExp(placeholder, 'g'), value);
+            // Replace variables in one pass so values are inserted literally
+            const missing = this.templateManager.extractVariables(templateData.content)
+                .filter(name => !Object.hasOwn(variables, name) || variables[name] === null || variables[name] === '');
+            if (missing.length > 0) {
+                throw new ValidationError('Validation failed', missing.map(name => `Missing variable: ${name}`));
             }
+            const prompt = templateData.content.replace(/\{\{(\w+)\}\}/g, (match, name) => {
+                const value = variables[name];
+                return typeof value === 'object' ? JSON.stringify(value) : String(value);
+            });
 
             // Generate completion
             const result = await providerInstance.generateCompletion(prompt, options);
@@ -677,17 +687,17 @@ class ApiServer {
      * Start the server
      */
     start() {
-        this.app.listen(this.port, config.application.host, () => {
+        this.app.listen(this.port, this.host, () => {
             logger.info('API Server started', {
-                host: config.application.host,
+                host: this.host,
                 port: this.port,
                 environment: process.env.NODE_ENV || 'development',
                 eventType: 'server_start'
             });
 
-            console.log(`n8n Claude Prompt System API server running on ${config.application.host}:${this.port}`);
-            console.log(`Health check: http://${config.application.host}:${this.port}/api/health`);
-            console.log(`API docs: http://${config.application.host}:${this.port}/`);
+            console.log(`n8n Claude Prompt System API server running on ${this.host}:${this.port}`);
+            console.log(`Health check: http://${this.host}:${this.port}/api/health`);
+            console.log(`API docs: http://${this.host}:${this.port}/`);
         });
     }
 

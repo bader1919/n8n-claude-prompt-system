@@ -69,3 +69,42 @@ describe('TemplateManager', () => {
         expect(score).toBeLessThanOrEqual(100);
     });
 });
+
+describe('TemplateManager startup', () => {
+    let root;
+
+    beforeEach(async () => {
+        root = await fs.mkdtemp(path.join(require('os').tmpdir(), 'tm-'));
+        await fs.mkdir(path.join(root, 'templates', 'cat'), { recursive: true });
+        await fs.mkdir(path.join(root, 'config'));
+        await fs.writeFile(path.join(root, 'templates', 'cat', 'hello.txt'), 'Hi {{name}}');
+    });
+
+    afterEach(() => fs.rm(root, { recursive: true, force: true }));
+
+    const options = () => ({
+        templateDir: path.join(root, 'templates'),
+        configDir: path.join(root, 'config'),
+        scanInterval: 0
+    });
+
+    test('loads content when the registry hash already matches', async () => {
+        await new TemplateManager(options()).ready;
+        await fs.rm(path.join(root, 'config', 'template-cache.json'), { force: true });
+
+        const manager = new TemplateManager(options());
+        await manager.ready;
+
+        expect((await manager.getTemplate('cat/hello')).content).toBe('Hi {{name}}');
+    });
+
+    test('drops registry entries whose file is gone', async () => {
+        await new TemplateManager(options()).ready;
+        await fs.rm(path.join(root, 'templates', 'cat', 'hello.txt'));
+
+        const manager = new TemplateManager(options());
+        await manager.ready;
+
+        expect(manager.getAllTemplates()).toEqual([]);
+    });
+});

@@ -23,12 +23,12 @@ class TemplateManager {
         this.configDir = options.configDir || path.join(__dirname, '../config');
         this.registryFile = path.join(this.configDir, 'template-registry.json');
         this.cacheFile = path.join(this.configDir, 'template-cache.json');
-        this.scanInterval = options.scanInterval || 24 * 60 * 60 * 1000; // 24 hours
+        this.scanInterval = options.scanInterval ?? 24 * 60 * 60 * 1000; // 24 hours
         this.registry = new Map();
         this.cache = new Map();
         this.isScanning = false;
 
-        this.init();
+        this.ready = options.autoInit === false ? Promise.resolve() : this.init();
     }
 
     /**
@@ -117,10 +117,12 @@ class TemplateManager {
         // Initial scan
         await this.scanTemplates();
 
-        // Schedule periodic scans
-        setInterval(() => {
-            this.scanTemplates();
-        }, this.scanInterval);
+        // Schedule periodic scans (0 disables)
+        if (this.scanInterval > 0) {
+            setInterval(() => {
+                this.scanTemplates();
+            }, this.scanInterval).unref();
+        }
 
         console.log('Auto-discovery started, scanning every 24 hours');
     }
@@ -142,6 +144,7 @@ class TemplateManager {
             let totalTemplates = 0;
             let newTemplates = 0;
             let updatedTemplates = 0;
+            const found = new Set();
 
             for (const category of categories) {
                 const templates = await this.scanCategory(category);
@@ -158,14 +161,34 @@ class TemplateManager {
                         updatedTemplates++;
                     }
 
+                    // Content is held in memory, so fill it even when unchanged
+                    this.cache.set(templateKey, {
+                        content: template.content,
+                        variables: template.variables,
+                        lastCached: new Date().toISOString()
+                    });
+                    found.add(templateKey);
+
                     totalTemplates++;
                 }
             }
 
             console.log(`Template scan completed: ${totalTemplates} total, ${newTemplates} new, ${updatedTemplates} updated`);
 
+            // Prune entries whose file is gone (never when the scan found nothing to read)
+            if (categories.length > 0) {
+                for (const key of this.registry.keys()) {
+                    if (!found.has(key)) {
+                        this.registry.delete(key);
+                        this.cache.delete(key);
+                    }
+                }
+            }
+
             await this.saveRegistry();
             await this.saveCache();
+
+            return { total: totalTemplates, new: newTemplates, updated: updatedTemplates };
 
         } catch (error) {
             console.error('Template scan failed:', error);
